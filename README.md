@@ -1,383 +1,344 @@
-# 🔍 ResearchScout AI
 
-![Python](https://img.shields.io/badge/Python-3.11-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-App-red)
-![DeepSeek](https://img.shields.io/badge/LLM-DeepSeek-purple)
-![Tavily](https://img.shields.io/badge/Search-Tavily-green)
-![License](https://img.shields.io/badge/License-Educational-orange)
+# ResearchScout AI
 
-> Agentic Learning and Research Assistant for AI/ML Students
+**An agentic research and learning assistant with conditional web search, structured responses and self-evaluation.**
 
----
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
+![Pydantic](https://img.shields.io/badge/Pydantic-Validation-E92063?style=flat-square)
+![DeepSeek](https://img.shields.io/badge/LLM-DeepSeek-536DFE?style=flat-square)
+![Ollama](https://img.shields.io/badge/LLM-Ollama-000000?style=flat-square)
+![Tavily](https://img.shields.io/badge/Search-Tavily-0891B2?style=flat-square)
 
-## 🚀 Live Demo
-
-Try ResearchScout AI directly in your browser:
-
-🔗 **Live Application:** https://researchscout-ai.streamlit.app/
-
-No installation required. Simply open the app, enter a research question, and ResearchScout will determine whether the query can be answered from internal knowledge or requires external web search.
-
-### Example Queries
-
-```text
-What is Linear Regression?
-
-Explain Gradient Descent
-
-Compare BERT and GPT
-
-Latest developments in Agentic AI
-
-Most in-demand AI skills in 2026
-```
+[Live Application](https://researchscout-ai.streamlit.app/) ·
+[Architecture](#architecture) ·
+[Installation](#getting-started) ·
+[Limitations](#limitations)
 
 ---
 
-## Why ResearchScout?
+## Overview
 
-Most educational AI assistants either rely entirely on an LLM's internal knowledge or perform web searches for every query.
+ResearchScout AI is a Python-based research assistant that determines whether a user's question requires external information or can be answered using an LLM's existing knowledge.
 
-ResearchScout introduces an intelligent decision layer that determines whether external search is actually required before generating a response.
+Instead of performing web searches for every query, the application uses a conditional decision layer to route questions through either a direct synthesis workflow or an external retrieval workflow.
 
-This approach:
+Generated responses undergo a structured reflection stage, with an additional revision pass when the initial response requires improvement.
 
-- Reduces unnecessary search calls
-- Improves response speed
-- Lowers operational costs
-- Preserves answer quality for foundational topics
-- Retrieves current information when necessary
+I developed this project during the **Himshikhar Summer Programme at IIT Mandi (2026)** to explore agentic workflows, tool integration and structured LLM responses.
 
-In addition, every response passes through a reflection stage that evaluates completeness, educational value, and source usage before delivering the final answer.
+## Engineering Highlights
 
----
+| Component | Implementation |
+|---|---|
+| Search routing | LLM-based classification with a keyword-based heuristic override |
+| External retrieval | Tavily search with result normalisation |
+| Model integration | DeepSeek API and local Ollama support |
+| Structured responses | Pydantic models and JSON validation |
+| Error recovery | Conditional JSON repair for malformed model responses |
+| Reflection | Model-generated evaluation and conditional response revision |
+| Observability | Search decisions, retrieved results, response time and reflection output |
+| Interfaces | Streamlit dashboard and command-line interface |
+| Export | Complete execution output as JSON |
 
-## 🚀 Features
+## Architecture
 
-### 🧠 Multi-Agent Research Workflow
-
-ResearchScout follows a structured agent workflow:
-
-- Observe
-- Reason
-- Decide
-- Act
-- Reflect
-- Respond
-
-### 🔍 Dynamic Search Routing
-
-Automatically determines whether a query can be answered from internal knowledge or requires external web search.
-
-### 🌐 Tavily Web Search Integration
-
-Retrieves up-to-date information for:
-
-- Recent developments
-- Industry trends
-- Research breakthroughs
-- Time-sensitive topics
-
-### 🤖 DeepSeek LLM Integration
-
-Uses DeepSeek as the reasoning and response generation engine.
-
-### 🪞 Reflection & Self-Correction
-
-Every response is evaluated for:
-
-- Completeness
-- Educational value
-- Source usage
-- Need for revision
-
-### 📚 Structured Educational Responses
-
-Responses include:
-
-- Summary
-- Key Findings
-- Recommended Next Steps
-- Sources
-- Reflection Metrics
-
-### 🎨 Streamlit User Interface
-
-Interactive research dashboard built with Streamlit.
-
----
-
-## 🏗️ Architecture
+ResearchScout uses a single orchestrator with multiple processing stages rather than independently autonomous agents.
 
 ```mermaid
 flowchart TD
+    A[User Question] --> B[LLM Search Decision]
+    B --> C[Heuristic Override]
+    C --> D{External Search Required?}
 
-    A[User Query] --> B[Decision Agent]
+    D -->|No| E[Direct Synthesis]
+    D -->|Yes| F[Tavily Search]
 
-    B --> C{Need Search?}
+    F --> G{Results Available?}
+    G -->|Yes| H[Search-informed Synthesis]
+    G -->|No| I[Insufficient Evidence Response]
 
-    C -->|No| D[Synthesis]
+    E --> J[Reflection Review]
+    H --> J
+    I --> J
 
-    C -->|Yes| E[Tavily Search]
+    J --> K{Revision Requested?}
+    K -->|Yes, with notes| L[Response Revision]
+    K -->|No| M[Final Response]
+    L --> M
 
-    E --> D
-
-    D --> F[Reflection]
-
-    F --> G[Final Response]
+    M --> N[Streamlit UI or CLI]
+    M --> O[JSON Output]
 ```
 
----
+### Design decisions
 
-## 🖼️ Screenshots
+**Conditional tool usage**
 
-### Dashboard
+The search decision combines LLM-based classification with a deterministic heuristic for potentially time-sensitive questions. This is intended to avoid unnecessary search calls while still retrieving external information when appropriate.
 
-![Dashboard](screenshots/dashboard.png)
+**Structured model outputs**
 
-ResearchScout AI's main interface, showing the agent workflow, configuration panel, example queries, and research input area.
+Search decisions, search results, responses and reflection reviews are represented using Pydantic models. Invalid JSON can trigger a repair request before the output is rejected.
 
----
+**Insufficient-evidence handling**
 
-### Internal Knowledge Query
+When a question requires external search but no results are available, the synthesis stage generates an explicit insufficient-evidence response rather than directly substituting an answer from internal model knowledge.
 
-![Linear Regression](screenshots/linear_regression.png)
+**Provider flexibility**
 
-Example query: **"What is Linear Regression?"**
+The LLM integration supports DeepSeek through an OpenAI-compatible API and Ollama for local model inference.
 
-ResearchScout identifies this as a stable, foundational concept and answers directly using internal reasoning without invoking external search.
+## Application Walkthrough
 
----
+### 1. Dashboard
 
-### External Search Query
+![ResearchScout dashboard](screenshots/dashboard.png)
 
-![Agentic AI Search](screenshots/agentic_ai_search.png)
+The Streamlit interface provides a question input, provider information, example queries and session-level question history.
 
-Example query: **"Latest developments in Agentic AI"**
+### 2. Direct synthesis
 
-ResearchScout determines that the query requires current information and automatically triggers Tavily web search.
+![Direct synthesis example](screenshots/linear_regression.png)
 
----
+Example query:
 
-### Reflection Layer
+> What is Linear Regression?
 
-![Reflection](screenshots/reflection.png)
+A foundational question can be routed directly to the synthesis stage without external search.
 
-ResearchScout evaluates every generated response through a reflection stage. The system checks for completeness, educational value, source usage, and whether revision is required before delivering the final answer.
+### 3. Search-informed synthesis
 
----
+![External search example](screenshots/agentic_ai_search.png)
 
-## 🛠️ Tech Stack
+Example query:
 
-| Component | Technology |
-|------------|------------|
-| Frontend | Streamlit |
-| Backend | Python |
-| LLM | DeepSeek |
-| Search Engine | Tavily |
+> Latest developments in Agentic AI
+
+Time-sensitive questions can trigger Tavily search. Retrieved results are passed to the synthesis stage as structured data.
+
+### 4. Reflection and revision
+
+![Reflection review](screenshots/reflection.png)
+
+The reflection stage evaluates:
+
+- Response completeness
+- Educational value
+- Source usage
+- Whether revision is necessary
+
+When revision is requested and actionable notes are available, the agent performs an additional generation pass.
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Application | Python |
+| User interface | Streamlit |
+| Hosted LLM | DeepSeek |
+| Local LLM | Ollama |
+| Search | Tavily |
 | Validation | Pydantic |
-| Environment Management | Python Dotenv |
-| Version Control | Git & GitHub |
+| Configuration | python-dotenv |
+| Version control | Git and GitHub |
 
----
+## Getting Started
 
-## ⚙️ Installation
+### Prerequisites
 
-### Clone the Repository
+- Python 3.11 or a compatible Python environment
+- DeepSeek API credentials or a running Ollama installation
+- Tavily API credentials for external web search
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/divyabhanu-rana/researchscout-ai.git
-
 cd researchscout-ai
 ```
 
-### Create a Virtual Environment
+### 2. Create a virtual environment
 
 ```bash
-python -m venv venv
+python -m venv .venv
 ```
 
-### Activate the Environment
+Windows PowerShell:
 
-#### Windows
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Linux or macOS:
 
 ```bash
-venv\Scripts\activate
+source .venv/bin/activate
 ```
 
-#### Linux / macOS
+### 3. Install dependencies
 
 ```bash
-source venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-### Install Dependencies
+### 4. Configure environment variables
+
+Copy `.env.example` to `.env`.
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Linux or macOS:
 
 ```bash
-pip install -r requirements.txt
+cp .env.example .env
 ```
 
----
-
-## 🔑 Environment Variables
-
-Copy:
-
-```text
-.env.example
-```
-
-to:
-
-```text
-.env
-```
-
-and fill in your API keys:
+#### DeepSeek configuration
 
 ```env
-DEEPSEEK_API_KEY=
-
-TAVILY_API_KEY=
-
 LLM_PROVIDER=deepseek
-
+DEEPSEEK_API_KEY=your_api_key
 DEEPSEEK_MODEL=deepseek-chat
-
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-
+TAVILY_API_KEY=your_api_key
 MAX_SEARCH_RESULTS=5
-
 LLM_MAX_RETRIES=1
-
 REQUEST_TIMEOUT_S=45
 ```
 
----
+#### Optional: Ollama configuration
 
-## ▶️ Running the Application
+Install Ollama and download the configured model:
+
+```bash
+ollama pull qwen3:8b
+```
+
+Update `.env`:
+
+```env
+LLM_PROVIDER=ollama
+OLLAMA_MODEL=qwen3:8b
+```
+
+Ensure the Ollama service is running before launching the application.
+
+A local LLM does not make the entire application offline: external search still requires access to Tavily.
+
+Never commit API credentials or your private `.env` file.
+
+## Running the Application
+
+### Streamlit interface
 
 ```bash
 streamlit run app.py
 ```
 
-The application will be available at:
+Open:
 
-```text
 http://localhost:8501
+
+### Command-line interface
+
+```bash
+python cli.py "Explain retrieval-augmented generation"
 ```
 
----
+The CLI returns the complete structured execution output as JSON, making it useful for debugging and manual evaluation.
 
-## 🔄 Agent Workflow
+## Response Structure
 
-### 1. Observe
+Each execution returns an `AgentRunOutput` containing:
 
-Receives and interprets the user's query.
+| Field | Purpose |
+|---|---|
+| `user_query` | Original question |
+| `decision` | Search-routing decision and explanation |
+| `tool_used` | Selected search tool |
+| `search_results` | Normalised retrieval results |
+| `response` | Final educational response |
+| `reflection` | Structured reflection review |
 
-### 2. Reason
+The Streamlit interface also allows users to download this execution output as a JSON report.
 
-Analyzes the query and determines the information requirements.
+## Manual Evaluation
 
-### 3. Decide
+The following queries can be used to inspect different execution paths.
 
-Determines whether the answer requires external search.
+| Query | Expected behaviour |
+|---|---|
+| What is gradient descent? | Direct synthesis |
+| Compare supervised and unsupervised learning | Direct synthesis |
+| Latest developments in agentic AI | External search |
+| Recent papers on explainable AI | External search |
+| Empty question | Input validation |
 
-### 4. Act
+These are suggested manual evaluation cases, not measured accuracy results.
 
-Uses Tavily Search when external information is needed.
+Additional checks include inspecting malformed model responses, unavailable search services and the consistency of generated source references.
 
-### 5. Reflect
-
-Evaluates the generated response for quality and educational value.
-
-### 6. Respond
-
-Returns a structured final answer.
-
----
-
-## 📊 Example Queries
-
-```text
-What is Gradient Descent?
-
-Compare BERT and GPT
-
-Latest developments in Agentic AI
-
-Most in-demand AI skills in 2026
-
-Explain Reinforcement Learning
-
-How does Retrieval-Augmented Generation work?
-```
-
----
-
-## 🎯 Project Goals
-
-ResearchScout AI aims to:
-
-- Improve learning outcomes for AI/ML students
-- Deliver research-backed educational responses
-- Demonstrate agentic AI workflows
-- Explore self-reflective AI systems
-- Encourage structured reasoning and learning
-
----
-
-## 🔮 Future Improvements
-
-- PDF research paper ingestion
-- ArXiv integration
-- Automatic citation generation
-- Session memory
-- Multi-agent collaboration
-- Vector database integration
-- Research report export (PDF)
-- Learning roadmap generation
-- Personalized study recommendations
-
----
-
-## 📁 Project Structure
+## Project Structure
 
 ```text
 researchscout-ai/
-│
-├── app.py
-├── agent.py
-├── tools.py
-├── prompts.py
-├── models.py
-├── config.py
-├── cli.py
-├── requirements.txt
-├── .env.example
-├── screenshots/
+├── agent.py            # LLM client and agent orchestration
+├── app.py              # Streamlit interface
+├── cli.py              # Command-line interface
+├── config.py           # Environment-based configuration
+├── models.py           # Pydantic schemas
+├── prompts.py          # Decision and synthesis prompts
+├── tools.py            # Tavily search integration
+├── screenshots/       # Application demonstrations
+├── requirements.txt   # Python dependencies
+├── .env.example       # Configuration template
 └── README.md
 ```
 
----
+## Limitations
 
-## 👨‍💻 Author
+ResearchScout is an educational research prototype, not a production research verification service.
+
+- Search classification is heuristic and model-dependent.
+- Generated answers and citations are not independently fact-checked.
+- Reflection is performed by an LLM rather than an external evaluator.
+- The revision stage does not include a second reflection pass.
+- Search failures and empty search results currently share the same fallback path.
+- Configured request timeouts are not yet consistently enforced by the provider implementation.
+- Session history is not persistent across application sessions.
+- A dedicated automated regression test suite is not yet included.
+- Latency, cost savings and response accuracy have not been systematically benchmarked.
+
+Users should independently verify information before relying on generated research responses.
+
+## Future Work
+
+- Automated regression tests using mocked LLM and search responses
+- Independent citation and source verification
+- Improved search failure reporting
+- Provider-level timeout and retry enforcement
+- Evaluation of routing accuracy, latency and token consumption
+- Research paper ingestion
+- Persistent research sessions
+- Vector-based document retrieval
+
+## Author
 
 **Divyabhanu Rana**
 
-Junior, Data Science & Artificial Intelligence
+BSc (Honours) Data Science and Artificial Intelligence  
+CHRIST (Deemed to be University), Delhi NCR
+
+Developed during the IIT Mandi Himshikhar Summer Programme, 2026.
+
+[GitHub](https://github.com/divyabhanu-rana) ·
+[LinkedIn](https://www.linkedin.com/in/divyabhanu-rana-68a89a31b/)
 
 ---
 
-## ⭐ Acknowledgements
-
-- DeepSeek
-- Tavily
-- Streamlit
-- Pydantic
-
----
-
-## 📄 License
-
-This project is intended for educational and research purposes.
+*An exploration of conditional tool usage, structured generation and reliability in agentic AI applications.*
